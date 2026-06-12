@@ -54,11 +54,11 @@
       <h2 class="s-title rv">발표 순서</h2>
       <p class="s-sub rv d1">강의계획서의 보고서 구성을 따라 다섯 부분으로 진행합니다</p>
       <div class="toc-list">
-        <div class="toc-item rv d1"><span class="toc-num">Ⅰ</span><span class="toc-name">프로젝트 소개<span>기업 소개 · 재무 분석 · SWOT</span></span><span class="toc-page">03 — 10</span></div>
-        <div class="toc-item rv d2"><span class="toc-num">Ⅱ</span><span class="toc-name">마케팅 현황<span>STP · 4P · 문제점 진단</span></span><span class="toc-page">11 — 19</span></div>
-        <div class="toc-item rv d3"><span class="toc-num">Ⅲ</span><span class="toc-name">마케팅 전략 제안<span>IMC 캠페인 · 채널 믹스 · 챌린지 · 지역별 차별화</span></span><span class="toc-page">20 — 25</span></div>
-        <div class="toc-item rv d4"><span class="toc-num">Ⅳ</span><span class="toc-name">리스크 분석<span>3대 리스크와 대응 방안</span></span><span class="toc-page">26 — 27</span></div>
-        <div class="toc-item rv d5"><span class="toc-num">Ⅴ</span><span class="toc-name">결론<span>기대효과 · 마무리</span></span><span class="toc-page">28 — 31</span></div>
+        <div class="toc-item toc-link rv d1" data-go="3"><span class="toc-num">Ⅰ</span><span class="toc-name">프로젝트 소개<span>기업 소개 · 재무 분석 · SWOT</span></span><span class="toc-page">03 — 10<span class="go-hint">바로가기 ↗</span></span></div>
+        <div class="toc-item toc-link rv d2" data-go="11"><span class="toc-num">Ⅱ</span><span class="toc-name">마케팅 현황<span>STP · 4P · 문제점 진단</span></span><span class="toc-page">11 — 19<span class="go-hint">바로가기 ↗</span></span></div>
+        <div class="toc-item toc-link rv d3" data-go="20"><span class="toc-num">Ⅲ</span><span class="toc-name">마케팅 전략 제안<span>IMC 캠페인 · 채널 믹스 · 챌린지 · 지역별 차별화</span></span><span class="toc-page">20 — 25<span class="go-hint">바로가기 ↗</span></span></div>
+        <div class="toc-item toc-link rv d4" data-go="26"><span class="toc-num">Ⅳ</span><span class="toc-name">리스크 분석<span>3대 리스크와 대응 방안</span></span><span class="toc-page">26 — 27<span class="go-hint">바로가기 ↗</span></span></div>
+        <div class="toc-item toc-link rv d5" data-go="28"><span class="toc-num">Ⅴ</span><span class="toc-name">결론<span>기대효과 · 마무리</span></span><span class="toc-page">28 — 31<span class="go-hint">바로가기 ↗</span></span></div>
       </div>
     </div>
     <footer class="s-foot"><span class="src">TIM504 Marketing 팀 프로젝트 · 복순도가 통합 마케팅 계획</span><span class="pg"><b>02</b> / 31</span></footer>
@@ -1002,10 +1002,64 @@
 
 </main>
 
+<!-- ========== 발표자 도구 (화면 전용) ========== -->
+<div id="fsZone"></div>
+<aside id="filmstrip" aria-label="슬라이드 미리보기">
+  <div class="fs-head">
+    <div class="t">슬라이드 미리보기</div>
+    <div class="s">클릭하면 해당 페이지로 이동합니다</div>
+  </div>
+  <div class="fs-scroll" id="fsScroll"></div>
+</aside>
+
+<div id="notesbar" aria-label="발표 대본">
+  <div class="nb-head">
+    <span class="nb-no" id="nbNo">01</span>
+    <span class="nb-title" id="nbTitle"></span>
+    <span class="nb-hint">C 키로 닫기 · 페이지 이동 시 자동 갱신</span>
+  </div>
+  <div class="nb-body" id="nbBody"></div>
+</div>
+
+<section class="overlay" id="qaOverlay" aria-label="예상 질문과 답변">
+  <button class="ov-close" data-close>닫기 (A · Esc)</button>
+  <h2>예상 질문과 답변</h2>
+  <div class="ov-sub">Anticipated Q&amp;A — 최종 보고서 기준 10문항</div>
+  <div class="qa-grid" id="qaGrid"></div>
+</section>
+
+<section class="overlay" id="helpOverlay" aria-label="단축키 도움말">
+  <button class="ov-close" data-close>닫기 (Esc)</button>
+  <h2>발표자 단축키</h2>
+  <div class="ov-sub">Keyboard Shortcuts</div>
+  <div class="help-grid">
+    <div class="help-row"><kbd>↓ ↑ Space</kbd><span class="desc">다음 / 이전 슬라이드</span></div>
+    <div class="help-row"><kbd>숫자 + Enter</kbd><span class="desc">해당 페이지로 바로 이동</span></div>
+    <div class="help-row"><kbd>← (마우스)</kbd><span class="desc">화면 왼쪽 끝 → 슬라이드 미리보기</span></div>
+    <div class="help-row"><kbd>A</kbd><span class="desc">예상 질문·답변 열기 / 닫기</span></div>
+    <div class="help-row"><kbd>C</kbd><span class="desc">현재 슬라이드 대본 열기 / 닫기</span></div>
+    <div class="help-row"><kbd>T</kbd><span class="desc">발표 타이머 (20분 기준, 클릭 시 리셋)</span></div>
+    <div class="help-row"><kbd>F</kbd><span class="desc">전체화면 켜기 / 끄기</span></div>
+    <div class="help-row"><kbd>B</kbd><span class="desc">화면 블랙아웃 (질의응답·휴지용)</span></div>
+    <div class="help-row"><kbd>+ / − / 0</kbd><span class="desc">본문 글씨 키우기 / 줄이기 / 원위치</span></div>
+    <div class="help-row"><kbd>Home / End</kbd><span class="desc">처음 / 마지막 페이지</span></div>
+    <div class="help-row"><kbd>? / H</kbd><span class="desc">이 도움말 열기 / 닫기</span></div>
+  </div>
+</section>
+
+<div id="ptimer" title="클릭하면 타이머를 리셋합니다">
+  <span class="pt-time">00:00</span><span class="pt-cap">/ 20:00</span>
+</div>
+
+<div id="blackout"></div>
+
+<div id="hint">왼쪽 끝 <b>← 미리보기</b> · <b>A</b> 예상질문 · <b>C</b> 대본 · <b>+/−</b> 글씨 · <b>?</b> 도움말</div>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="three_scene.js"></script>
+<script src="presenter-data.js"></script>
 <script src="script.js"></script>
 </body>
 </html>

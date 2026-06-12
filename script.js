@@ -31,12 +31,14 @@
       if (scene === 'ongi') window.threeScene.show();
       else window.threeScene.hide();
     }
+    if (typeof updatePresenter === 'function') updatePresenter(idx);
   }
 
   /* ---------- 키보드 내비 ---------- */
   function goTo(idx) {
     idx = Math.max(0, Math.min(TOTAL - 1, idx));
     slides[idx].scrollIntoView({ behavior: 'smooth' });
+    if (typeof closeFilmstrip === 'function') closeFilmstrip();
   }
   /* 숫자 입력 → 해당 페이지로 점프 (예: 2,1 입력 후 Enter 또는 잠시 멈추면 21쪽) */
   var jumpBuf = '';
@@ -52,6 +54,10 @@
   document.addEventListener('keydown', function (e) {
     if (e.key >= '0' && e.key <= '9') {
       e.preventDefault();
+      if (e.key === '0' && jumpBuf === '') {   // 0 단독 = 본문 글씨 원위치
+        if (typeof resetTextScale === 'function') resetTextScale();
+        return;
+      }
       jumpBuf += e.key;
       if (indicator) indicator.textContent = '→ ' + jumpBuf + ' 쪽';
       clearTimeout(jumpTimer);
@@ -248,6 +254,222 @@
   }
   window.addEventListener('beforeprint', initAll);
   if (IS_HEADLESS) setTimeout(initAll, 400);
+
+  /* ============================================================
+     발표자 도구 — 미리보기 · 대본(C) · Q&A(A) · 타이머(T) · 도움말(?)
+     ============================================================ */
+  var DATA = window.PRESENTER || { notes: {}, qa: [] };
+  var $ = function (id) { return document.getElementById(id); };
+  var filmstrip = $('filmstrip'), fsZone = $('fsZone'), fsScroll = $('fsScroll');
+  var notesbar = $('notesbar'), nbNo = $('nbNo'), nbTitle = $('nbTitle'), nbBody = $('nbBody');
+  var qaOverlay = $('qaOverlay'), qaGrid = $('qaGrid'), helpOverlay = $('helpOverlay');
+  var ptimer = $('ptimer'), ptTime = ptimer ? ptimer.querySelector('.pt-time') : null;
+  var blackout = $('blackout'), hint = $('hint');
+
+  var notesOpen = false, qaOpen = false, helpOpen = false, blackoutOn = false;
+
+  /* ---- 썸네일 미리보기 패널 ---- */
+  function labelFor(i) { return (DATA.notes[i] && DATA.notes[i].t) || ('슬라이드 ' + i); }
+  if (fsScroll) {
+    var frag = document.createDocumentFragment();
+    for (var i = 1; i <= TOTAL; i++) {
+      var nn = String(i).padStart(2, '0');
+      var btn = document.createElement('button');
+      btn.className = 'fs-item';
+      btn.setAttribute('data-go', i);
+      btn.innerHTML =
+        '<span class="fs-thumb"><img src="thumbs/t' + nn + '.jpg" alt="" ' +
+        'onerror="this.style.display=\'none\'"></span>' +
+        '<span class="fs-meta"><span class="fs-no">P.' + nn + '</span>' +
+        '<span class="fs-label">' + labelFor(i) + '</span></span>';
+      frag.appendChild(btn);
+    }
+    fsScroll.appendChild(frag);
+    fsScroll.addEventListener('click', function (e) {
+      var it = e.target.closest('.fs-item');
+      if (!it) return;
+      goTo(parseInt(it.getAttribute('data-go'), 10) - 1);
+      closeFilmstrip();
+    });
+  }
+  var fsItems = fsScroll ? fsScroll.querySelectorAll('.fs-item') : [];
+  function openFilmstrip() { if (filmstrip) filmstrip.classList.add('open'); }
+  function closeFilmstrip() { if (filmstrip) filmstrip.classList.remove('open'); }
+  if (fsZone) fsZone.addEventListener('mouseenter', openFilmstrip);
+  if (filmstrip) filmstrip.addEventListener('mouseleave', closeFilmstrip);
+
+  /* ---- 목차 클릭 → 섹션 이동 ---- */
+  document.querySelectorAll('.toc-link').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var g = parseInt(el.getAttribute('data-go'), 10);
+      if (g) goTo(g - 1);
+    });
+  });
+
+  /* ---- 대본 패널 (C) ---- */
+  function renderNotes(idx) {
+    var n = DATA.notes[idx + 1];
+    if (!n || !nbBody) return;
+    nbNo.textContent = String(idx + 1).padStart(2, '0');
+    nbTitle.textContent = n.t || '';
+    var html = n.s || '';
+    if (n.c) html += '<span class="cue">🎙 ' + n.c + '</span>';
+    nbBody.innerHTML = html;
+    nbBody.scrollTop = 0;
+  }
+  function toggleNotes() {
+    notesOpen = !notesOpen;
+    if (notesbar) notesbar.classList.toggle('open', notesOpen);
+    if (notesOpen) renderNotes(current);
+  }
+
+  /* ---- Q&A 오버레이 (A) ---- */
+  function buildQA() {
+    if (!qaGrid || qaGrid.children.length) return;
+    (DATA.qa || []).forEach(function (item) {
+      var c = document.createElement('div');
+      c.className = 'qa-card';
+      c.innerHTML = '<div class="q">' + item.q + '</div><div class="a">' + item.a + '</div>';
+      qaGrid.appendChild(c);
+    });
+  }
+  function toggleQA() {
+    buildQA();
+    qaOpen = !qaOpen;
+    if (helpOpen) { helpOpen = false; helpOverlay.classList.remove('open'); }
+    if (qaOverlay) qaOverlay.classList.toggle('open', qaOpen);
+    closeFilmstrip();
+  }
+
+  /* ---- 도움말 오버레이 (? / H) ---- */
+  function toggleHelp() {
+    helpOpen = !helpOpen;
+    if (qaOpen) { qaOpen = false; qaOverlay.classList.remove('open'); }
+    if (helpOverlay) helpOverlay.classList.toggle('open', helpOpen);
+    closeFilmstrip();
+  }
+
+  function closeAllOverlays() {
+    qaOpen = helpOpen = blackoutOn = false;
+    if (qaOverlay) qaOverlay.classList.remove('open');
+    if (helpOverlay) helpOverlay.classList.remove('open');
+    if (blackout) blackout.classList.remove('on');
+  }
+  document.querySelectorAll('.overlay .ov-close').forEach(function (b) {
+    b.addEventListener('click', closeAllOverlays);
+  });
+  [qaOverlay, helpOverlay].forEach(function (ov) {
+    if (ov) ov.addEventListener('click', function (e) { if (e.target === ov) closeAllOverlays(); });
+  });
+
+  /* ---- 발표 타이머 (T) ---- */
+  var timerStart = null, timerInt = null, timerOn = false;
+  function fmt(ms) {
+    var s = Math.max(0, Math.floor(ms / 1000));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  function renderTimer() {
+    if (!timerStart || !ptTime) return;
+    var ms = Date.now() - timerStart;
+    ptTime.textContent = fmt(ms);
+    ptimer.classList.toggle('over', ms >= 20 * 60 * 1000);
+  }
+  function toggleTimer() {
+    timerOn = !timerOn;
+    if (ptimer) ptimer.classList.toggle('show', timerOn);
+    if (timerOn && !timerStart) {
+      timerStart = Date.now();
+      timerInt = setInterval(renderTimer, 1000);
+      renderTimer();
+    }
+  }
+  if (ptimer) ptimer.addEventListener('click', function () {
+    timerStart = Date.now(); renderTimer();
+  });
+
+  /* ---- 전체화면 (F) ---- */
+  function toggleFullscreen() {
+    var d = document, el = d.documentElement;
+    if (!d.fullscreenElement) { (el.requestFullscreen || el.webkitRequestFullscreen || function () {}).call(el); }
+    else { (d.exitFullscreen || d.webkitExitFullscreen || function () {}).call(d); }
+  }
+
+  /* ---- 블랙아웃 (B) ---- */
+  function toggleBlackout() {
+    blackoutOn = !blackoutOn;
+    if (blackout) blackout.classList.toggle('on', blackoutOn);
+  }
+
+  /* ---- 본문 글씨 배율 (+ / − / 0) ---- */
+  var textScale = 1;
+  var TS_MIN = 0.9, TS_MAX = 1.2, TS_STEP = 0.05;
+  var toastTimer = null;
+  function showToast(msg) {
+    if (!hint) return;
+    if (hintTimer) clearTimeout(hintTimer);
+    hint.innerHTML = msg;
+    hint.classList.remove('gone');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { hint.classList.add('gone'); }, 1500);
+  }
+  function applyTextScale() {
+    document.documentElement.style.setProperty('--ts', textScale.toFixed(2));
+    showToast('본문 글씨 <b>' + Math.round(textScale * 100) + '%</b>' +
+      (textScale === 1 ? '' : '  ·  <b>0</b> 키로 원위치'));
+  }
+  function bumpTextScale(dir) {
+    textScale = Math.min(TS_MAX, Math.max(TS_MIN, Math.round((textScale + dir * TS_STEP) * 100) / 100));
+    applyTextScale();
+  }
+  function resetTextScale() { textScale = 1; applyTextScale(); }
+
+  /* ---- 키 입력 (캡처 단계 — 기존 내비게이션보다 먼저) ---- */
+  var NAV = ['ArrowDown', 'ArrowUp', 'Space', 'PageDown', 'PageUp', 'Home', 'End', 'Enter'];
+  function presenterKeys(e) {
+    var code = e.code;
+    var modal = qaOpen || helpOpen || blackoutOn;
+    if (modal && (NAV.indexOf(code) !== -1 || /^Digit|^Numpad/.test(code))) {
+      e.preventDefault(); e.stopImmediatePropagation(); return;
+    }
+    var handled = true;
+    switch (code) {
+      case 'KeyA': toggleQA(); break;
+      case 'KeyC': toggleNotes(); break;
+      case 'KeyT': toggleTimer(); break;
+      case 'KeyF': toggleFullscreen(); break;
+      case 'KeyB': toggleBlackout(); break;
+      case 'KeyH': toggleHelp(); break;
+      case 'Slash': if (e.shiftKey) toggleHelp(); else handled = false; break;
+      case 'Equal': case 'NumpadAdd': bumpTextScale(1); break;
+      case 'Minus': case 'NumpadSubtract': bumpTextScale(-1); break;
+      case 'Escape': closeAllOverlays(); break;
+      default: handled = false;
+    }
+    if (handled) { e.preventDefault(); e.stopImmediatePropagation(); hideHint(); }
+  }
+  document.addEventListener('keydown', presenterKeys, true);
+
+  /* ---- 단축키 힌트 토스트 ---- */
+  var hintTimer = null;
+  function hideHint() { if (hint) hint.classList.add('gone'); if (hintTimer) clearTimeout(hintTimer); }
+  if (hint) {
+    if (IS_HEADLESS) { hint.style.display = 'none'; }
+    else { hintTimer = setTimeout(hideHint, 6500); document.addEventListener('mousedown', hideHint, { once: true }); }
+  }
+
+  /* ---- 슬라이드 변경 시 발표자 UI 갱신 ---- */
+  function updatePresenter(idx) {
+    if (fsItems && fsItems.length) {
+      for (var k = 0; k < fsItems.length; k++) {
+        var on = (k === idx);
+        fsItems[k].classList.toggle('active', on);
+        if (on && filmstrip && filmstrip.classList.contains('open')) {
+          fsItems[k].scrollIntoView({ block: 'nearest' });
+        }
+      }
+    }
+    if (notesOpen) renderNotes(idx);
+  }
 
   /* 초기 슬라이드 세팅 */
   setCurrent(0);
